@@ -1,0 +1,11 @@
+# 只把网页发布出去，以下文件不需要上网
+README.md
+wrangler.jsonc
+.assetsignore
+.git
+.gitignore
+.wrangler
+.tmp_dry*
+.tmp_payload_*.json
+.tmp_dbg.log
+node_modules
