@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>扣子伴奏生成器</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201024%201024%22%20width%3D%221024%22%20height%3D%221024%22%20role%3D%22img%22%20aria-label%3D%22%E6%89%A3%E5%AD%90%E5%B7%A5%E4%BD%9C%E5%AE%A4%20logo%22%3E%20%3Cg%20transform%3D%22translate%28512%20512%29%20scale%282.612%29%20translate%28-256%20-256%29%22%3E%20%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22196%22%20fill%3D%22%23111111%22%2F%3E%20%3Cg%20transform%3D%22translate%28-11%203%29%22%3E%20%3Crect%20x%3D%22164%22%20y%3D%22160%22%20width%3D%2252%22%20height%3D%22206%22%20rx%3D%2226%22%20fill%3D%22%23FFFFFF%22%2F%3E%20%3Cpath%20d%3D%22M258%20256L344%20160%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%2252%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%20%3Cpath%20d%3D%22M258%20256L340%20346%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%2252%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%20%3C%2Fg%3E%20%3C%2Fg%3E%20%3C%2Fsvg%3E">
+<style>
+  :root{
+    --bg:#0e1014; --card:#171a21; --line:#262b36; --txt:#e8ebf1; --dim:#98a2b3;
+    --accent:#f6c445; --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font:15px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:20px 20px 14px;
+         border-bottom:1px solid var(--line)}
+  header img{width:44px;height:44px;border-radius:50%;box-shadow:0 2px 10px #0008}
+  h1{margin:0;font-size:21px;font-weight:800;letter-spacing:.6px}
+  .sub{color:var(--dim);font-size:13px;margin-top:4px}
+  main{max-width:960px;margin:0 auto;padding:16px 20px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+  .drop{border:1.5px dashed #3a4150;border-radius:12px;padding:26px 16px;text-align:center;
+        cursor:pointer;background:#12151b;transition:.15s}
+  .drop.hover{border-color:var(--accent);background:#1a1e26}
+  .drop b{color:var(--accent)}
+  .hint{color:var(--dim);font-size:12.5px;margin-top:8px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+  .row label{flex:1 1 160px;font-size:12.5px;color:var(--dim)}
+  select,input[type=range]{width:100%;margin-top:5px;background:#0c0f13;border:1px solid var(--line);
+        color:var(--txt);border-radius:8px;padding:7px 9px;font-size:13.5px}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button{padding:10px 16px;border:0;border-radius:9px;cursor:pointer;font-weight:700;font-size:14px;
+         background:var(--accent);color:#171a21}
+  button.ghost{background:#232935;color:var(--txt);border:1px solid var(--line)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .msg{color:var(--dim);font-size:13px;min-height:20px;margin-top:10px}
+  .msg.err{color:var(--bad)} .msg.ok{color:var(--ok)}
+  .stats{display:flex;gap:16px;flex-wrap:wrap;color:var(--dim);font-size:13px;margin-top:12px}
+  .stats b{color:var(--txt)}
+  canvas{width:100%;background:#fff;border-radius:8px;margin-top:12px;display:block}
+  details{margin-top:14px;color:var(--dim);font-size:13px}
+  summary{cursor:pointer;color:var(--txt)}
+  details ul{margin:8px 0 0 18px;padding:0}
+  .pill{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--line);
+        font-size:11.5px;color:var(--dim);margin-left:6px}
+  progress{width:100%;height:8px;appearance:none;margin-top:12px}
+  progress::-webkit-progress-bar{background:#0c0f13;border-radius:6px}
+  progress::-webkit-progress-value{background:var(--accent);border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+  <img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201024%201024%22%20width%3D%221024%22%20height%3D%221024%22%20role%3D%22img%22%20aria-label%3D%22%E6%89%A3%E5%AD%90%E5%B7%A5%E4%BD%9C%E5%AE%A4%20logo%22%3E%20%3Cg%20transform%3D%22translate%28512%20512%29%20scale%282.612%29%20translate%28-256%20-256%29%22%3E%20%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%22196%22%20fill%3D%22%23111111%22%2F%3E%20%3Cg%20transform%3D%22translate%28-11%203%29%22%3E%20%3Crect%20x%3D%22164%22%20y%3D%22160%22%20width%3D%2252%22%20height%3D%22206%22%20rx%3D%2226%22%20fill%3D%22%23FFFFFF%22%2F%3E%20%3Cpath%20d%3D%22M258%20256L344%20160%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%2252%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%20%3Cpath%20d%3D%22M258%20256L340%20346%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%2252%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%20%3C%2Fg%3E%20%3C%2Fg%3E%20%3C%2Fsvg%3E" alt="扣子伴奏生成器">
+  <div>
+    <h1>扣子伴奏生成器</h1>
+    
+  </div>
+</header>
+<main>
+  <div class="card">
+    <div class="drop" id="drop">
+      <b>点击选择</b> 或把乐谱文件拖到这里<br>
+      <span class="hint">支持 MusicXML（.musicxml / .xml / .mxl）、MIDI（.mid / .midi）、简谱文本（.txt）</span>
+    </div>
+    <input id="file" type="file" hidden accept=".musicxml,.xml,.mxl,.mid,.midi,.txt">
+    <div class="row">
+      <label>钢琴织体
+        <select id="texture">
+          <option value="block">柱式和弦</option>
+          <option value="broken" selected>分解和弦</option>
+          <option value="half">半分解</option>
+          <option value="flowing">流水十六分</option>
+          <option value="guofeng">古风空灵</option>
+        </select>
+      </label>
+      <label>速度（BPM，0 = 用谱面）
+        <select id="tempo">
+          <option value="0" selected>跟随谱面</option>
+          <option value="72">72 慢</option>
+          <option value="88">88</option>
+          <option value="100">100</option>
+          <option value="120">120 快</option>
+        </select>
+      </label>
+      <label>声部
+        <select id="parts">
+          <option value="melody,piano,bass,drums" selected>旋律 + 钢琴 + 贝斯 + 鼓</option>
+          <option value="melody,piano,bass">旋律 + 钢琴 + 贝斯</option>
+          <option value="melody,piano">旋律 + 钢琴</option>
+          <option value="piano,bass,drums">只要伴奏（可跟唱）</option>
+        </select>
+      </label>
+    </div>
+    <div class="btns">
+      <button id="go" disabled>生成伴奏</button>
+      <button id="play" class="ghost" disabled>▶ 播放</button>
+      <button id="wav" class="ghost" disabled>导出 WAV</button>
+      <button id="midi" class="ghost" disabled>导出 MIDI</button>
+    </div>
+    <progress id="prog" value="0" max="100" hidden></progress>
+    <div class="msg" id="msg">等待上传乐谱</div>
+  </div>
+
+  <div class="card" id="result" hidden>
+    <div class="stats" id="stats"></div>
+    <canvas id="score" width="1600" height="900"></canvas>
+  </div>
+
+  <details>
+    <summary>支持范围与限制（如实说明）</summary>
+    <ul>
+      <li><b>能做</b>：MusicXML / MXL / MIDI / 简谱 txt 解析，自动配和弦（调内三和弦 + 属七），五种钢琴织体，贝斯与鼓，Web Audio 实时合成，Canvas 五线谱预览，导出 WAV 与 MIDI。</li>
+      <li><b>不能做</b>：图片/PDF 识谱（浏览器内没有可用的 OMR 引擎）；印刷级谱面 PDF/SVG；MP3 编码（只出 WAV）。手机拍的谱子请先用 MuseScore 等工具转成 MusicXML。</li>
+      <li><b>音色</b>：振荡器叠加合成的电钢琴音色，不是真实采样钢琴。</li>
+      <li><b>隐私</b>：全流程在本机浏览器完成，不上传任何文件，无网络请求。</li>
+    </ul>
+  </details>
+
+</main>
+
+<script>
+/* ===================== 核心逻辑（纯函数，可在 Node 里直接测） ===================== */
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const MAJOR_STEPS = [0,2,4,5,7,9,11];
+const MINOR_STEPS = [0,2,3,5,7,8,10];
+
+function midiToFreq(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+function pcOf(m){ return ((m % 12) + 12) % 12; }
+function pcName(pc){ return NOTE_NAMES[pc]; }
+function keyRootPc(fifths, minor){
+  // fifths: 0=C, 1=G, -1=F ... 用五度圈换算大调主音
+  const major = ((fifths * 7) % 12 + 12) % 12;
+  return minor ? (major + 9) % 12 : major;
+}
+function scalePcs(fifths, minor){
+  const root = keyRootPc(fifths, minor);
+  const steps = minor ? MINOR_STEPS : MAJOR_STEPS;
+  return steps.map(s => (root + s) % 12);
+}
+
+/* ---------- 简谱文本解析 ---------- */
+function parseJianpuText(text){
+  const out = { title:'', tempo:96, meter:[4,4], fifths:0, minor:false,
+                notes:[], bars:0, source:'jianpu' };
+  const lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/);
+  const tokens = [];
+  for (const raw of lines){
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('@')){
+      const m = line.match(/^@(\w+)\s*(.*)$/);
+      if (!m) continue;
+      const k = m[1].toLowerCase(), v = m[2].trim();
+      if (k === 'title') out.title = v;
+      else if (k === 'tempo') out.tempo = parseInt(v, 10) || out.tempo;
+      else if (k === 'meter'){ const p = v.split('/').map(Number); if (p.length===2) out.meter = p; }
+      else if (k === 'key'){
+        const kk = v.trim();
+        out.minor = /m$/.test(kk);
+        const base = kk.replace(/m$/,'');
+        const map = {C:0,G:1,D:2,A:3,E:4,B:5,'F#':6,'C#':7,F:-1,'Bb':-2,'Eb':-3,'Ab':-4,'Db':-5,'Gb':-6};
+        if (base in map) out.fifths = map[base];
+      }
+      continue;
+    }
+    if (line.startsWith('@w')) continue;
+    tokens.push(...line.split(/\s+/).filter(Boolean));
+  }
+
+  const octaveBase = 5;
+  let beat = 0;
+  let lastNote = null;
+  for (const tk of tokens){
+    if (tk === '|'){ out.bars += 1; beat = Math.round(beat); continue; }
+    const notes = parseJianpuToken(tk, beat, octaveBase, lastNote);
+    for (const n of notes){
+      if (n.extend && lastNote){ lastNote.dur += n.extend; beat += n.extend; continue; }
+      if (n.rest){ beat += n.dur; lastNote = null; continue; }   // 休止符只推进时间，不参与配和弦/演奏
+      out.notes.push(n); lastNote = n; beat += n.dur;
+    }
+  }
+  if (out.bars === 0 && out.notes.length) out.bars = Math.max(1, Math.ceil(beat / (out.meter[0] * 4 / out.meter[1])));
+  if (!out.bars) out.bars = Math.max(1, Math.ceil(beat / 4));
+  return out;
+}
+
+function parseJianpuToken(tk, beat, octaveBase, lastNote){
+  // 处理延音 '-'
+  if (/^-+$/.test(tk)) return [{ extend: tk.length }];
+  const out = [];
+  let i = 0, accidental = 0, octave = 0, dur = 1, dotted = false, jianpuDegit = null;
+  while (i < tk.length){
+    const c = tk[i];
+    if (/[0-7]/.test(c)){ jianpuDegit = parseInt(c, 10); i++; continue; }
+    if (c === '#'){ accidental = 1; i++; continue; }
+    if (c === 'b'){ accidental = -1; i++; continue; }
+    if (c === "'"){ octave += 1; i++; continue; }
+    if (c === ','){ octave -= 1; i++; continue; }
+    if (c === '_'){ dur /= 2; i++; continue; }
+    if (c === '.'){ dotted = true; i++; continue; }
+    if (c === '~' || c === '!' || c === '>' || c === '^' || c === '(' || c === ')' || c === '/'){ i++; continue; }
+    if (c === '{'){ const end = tk.indexOf('}', i); i = end < 0 ? i + 1 : end + 1; continue; }
+    i++; // 未知符号跳过
+  }
+  if (jianpuDegit === null) return out;
+  if (dotted) dur *= 1.5;
+  if (jianpuDegit === 0) return [{ rest:true, dur, beat }];
+  const degree = jianpuDegit;
+  const semis = MAJOR_STEPS[(degree - 1) % 7] + Math.floor((degree - 1) / 7) * 12;
+  const midi = 12 * (octaveBase + 1 + octave) + semis + accidental;
+  return [{ midi, dur, beat }];
+}
+
+/* ---------- 极简 XML 解析（浏览器有 DOMParser 时优先用） ---------- */
+function miniXml(text){
+  const root = { name:'#root', attrs:{}, children:[], text:'' };
+  const stack = [root];
+  const re = /<([\w:.-]+)((?:\s+[\w:.-]+\s*=\s*"[^"]*")*)\s*(\/?)>|<\/([\w:.-]+)>|([^<]+)/g;
+  let m;
+  while ((m = re.exec(text))){
+    if (m[1]){
+      const el = { name:m[1], attrs:{}, children:[], text:'' };
+      const attrRe = /([\w:.-]+)\s*=\s*"([^"]*)"/g;
+      let a;
+      while ((a = attrRe.exec(m[2] || ''))) el.attrs[a[1]] = a[2];
+      stack[stack.length-1].children.push(el);
+      if (!m[3]) stack.push(el);
+    } else if (m[4]){
+      if (stack.length > 1) stack.pop();
+    } else if (m[5] && m[5].trim()){
+      stack[stack.length-1].text += m[5];
+    }
+  }
+  return root;
+}
+function findAll(node, name, acc){
+  acc = acc || [];
+  for (const c of node.children || []){ if (c.name === name) acc.push(c); findAll(c, name, acc); }
+  return acc;
+}
+function child(node, name){ return (node.children || []).find(c => c.name === name); }
+function textOf(node, name){ const c = child(node, name); return c ? (c.text || '').trim() : ''; }
+
+/* ---------- MusicXML 解析 ---------- */
+function parseMusicXMLText(xmlText){
+  const doc = miniXml(xmlText);
+  const parts = findAll(doc, 'part');
+  if (!parts.length) throw new Error('没有找到 <part>，可能不是 MusicXML');
+
+  let best = null, bestCount = -1;
+  for (const p of parts){
+    const n = findAll(p, 'note').filter(x => child(x, 'pitch')).length;
+    if (n > bestCount){ bestCount = n; best = p; }
+  }
+
+  const deepText = name => { const n = findAll(doc, name)[0]; return n && n.text ? n.text.trim() : ''; };
+  const out = { title: deepText('work-title') || deepText('movement-title') || '未命名乐谱',
+                tempo: 96, meter:[4,4], fifths:0, minor:false, notes:[], bars:0, source:'musicxml' };
+
+  let divisions = 1, beatType = 4, tempoFound = false;
+  const measures = best.children.filter(c => c.name === 'measure');
+  let cursor = 0; // 以四分音符为单位的累计时间
+
+  for (const meas of measures){
+    for (const el of meas.children){
+      if (el.name === 'attributes'){
+        const d = textOf(el, 'divisions'); if (d) divisions = parseInt(d, 10) || 1;
+        const t = child(el, 'time');
+        if (t){ const b = parseInt(textOf(t,'beats'),10), bt = parseInt(textOf(t,'beat-type'),10);
+                if (b && bt){ out.meter = [b, bt]; beatType = bt; } }
+        const k = child(el, 'key');
+        if (k){ const f = parseInt(textOf(k,'fifths'),10); if (!isNaN(f)) out.fifths = f;
+                const mode = textOf(k,'mode'); if (mode === 'minor') out.minor = true; }
+      }
+      if (el.name === 'sound'){
+        const tp = el.attrs.tempo; if (tp && !tempoFound){ out.tempo = parseFloat(tp) || out.tempo; tempoFound = true; }
+      }
+      if (el.name === 'direction'){
+        const s = findAll(el, 'sound')[0];
+        if (s && s.attrs.tempo && !tempoFound){ out.tempo = parseFloat(s.attrs.tempo) || out.tempo; tempoFound = true; }
+      }
+      if (el.name === 'backup'){
+        const d = parseInt(textOf(el,'duration'),10) || 0; cursor -= d / divisions;
+      }
+      if (el.name === 'forward'){
+        const d = parseInt(textOf(el,'duration'),10) || 0; cursor += d / divisions;
+      }
+      if (el.name === 'note'){
+        const durRaw = parseInt(textOf(el,'duration'), 10) || divisions;
+        const dur = durRaw / divisions;
+        const isChord = !!child(el, 'chord');
+        const isRest = !!child(el, 'rest');
+        const start = isChord ? (out.notes[out.notes.length-1] ? out.notes[out.notes.length-1].beat : cursor) : cursor;
+        if (!isChord) cursor += dur;
+        if (isRest) continue;
+        const p = child(el, 'pitch');
+        if (!p) continue;
+        const step = textOf(p,'step'), alter = parseInt(textOf(p,'alter'),10) || 0,
+              octave = parseInt(textOf(p,'octave'),10);
+        const stepMap = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+        if (!(step in stepMap) || isNaN(octave)) continue;
+        const midi = 12 * (octave + 1) + stepMap[step] + alter;
+        out.notes.push({ midi, dur: Math.max(dur, 0.25), beat: start });
+      }
+    }
+    out.bars += 1;
+  }
+
+  if (!out.notes.length) throw new Error('MusicXML 里没有解析出音符（可能全为休止）');
+  // 去掉多声部里明显重复的叠音
+  return out;
+}
+
+/* ---------- MIDI 解析（SMF format 0/1） ---------- */
+function parseMidiBuffer(buf){
+  const u8 = new Uint8Array(buf);
+  let pos = 0;
+  const str = n => String.fromCharCode(...u8.slice(pos, pos + n));
+  const readU32 = () => { const v = (u8[pos]<<24)|(u8[pos+1]<<16)|(u8[pos+2]<<8)|u8[pos+3]; pos += 4; return v >>> 0; };
+  const readU16 = () => { const v = (u8[pos]<<8)|u8[pos+1]; pos += 2; return v; };
+
+  if (str(4) !== 'MThd') throw new Error('不是 MIDI 文件（缺 MThd）');
+  pos += 4;
+  const headLen = readU32();
+  const format = readU16(), ntrks = readU16(), division = readU16();
+  pos += headLen - 6;
+  if (format > 1) throw new Error('暂不支持 MIDI format 2');
+
+  const notes = [];
+  let tempo = 500000; // µs per quarter
+  const ticksPerQuarter = division || 480;
+  let absSeconds = 0;
+  const tickToSec = t => (t / ticksPerQuarter) * (tempo / 1e6);
+
+  for (let ti = 0; ti < ntrks; ti++){
+    if (str(4) !== 'MTrk'){ break; }
+    pos += 4;
+    const len = readU32();
+    const end = pos + len;
+    let tick = 0, running = 0;
+    const open = new Map();
+    const varlen = () => { let v = 0, b; do { b = u8[pos++]; v = (v << 7) | (b & 0x7f); } while (b & 0x80); return v; };
+    while (pos < end){
+      tick += varlen();
+      let status = u8[pos];
+      if (status < 0x80){ status = running; } else { pos++; running = status; }
+      const type = status & 0xf0, ch = status & 0x0f;
+      if (status === 0xff){
+        const meta = u8[pos++];
+        const l = varlen();
+        if (meta === 0x51 && l === 3){
+          tempo = (u8[pos] << 16) | (u8[pos+1] << 8) | u8[pos+2];
+          absSeconds = tickToSec(tick);
+        }
+        pos += l;
+      } else if (status === 0xf0 || status === 0xf7){
+        const l = varlen(); pos += l;
+      } else if (type === 0x90 || type === 0x80){
+        const key = u8[pos++], vel = u8[pos++];
+        if (type === 0x90 && vel > 0){ open.set(ch + ':' + key, { key, vel, start: tick }); }
+        else {
+          const k = ch + ':' + key, o = open.get(k);
+          if (o){ open.delete(k);
+            const s = tickToSec(o.start), e = tickToSec(tick);
+            notes.push({ midi: o.key, dur: Math.max(0.06, e - s), beat: s, vel: o.vel });
+          }
+        }
+      } else { pos += 2; }
+    }
+    pos = end;
+  }
+  if (!notes.length) throw new Error('MIDI 里没有音符');
+
+  // 统一换算成"以四分音符为单位的 beat"，便于复用同一套排版
+  const q = 60 / (tempo ? (60 / (tempo/1e6)) : 120);
+  const secPerQuarter = tempo / 1e6;
+  const norm = notes.map(n => ({ midi:n.midi, dur: Math.max(0.25, n.dur / secPerQuarter), beat: n.beat / secPerQuarter }));
+  const maxBeat = Math.max(...norm.map(n => n.beat + n.dur));
+  return { title:'MIDI 导入', tempo: Math.round(60 / secPerQuarter), meter:[4,4], fifths:0, minor:false,
+           notes: norm, bars: Math.max(1, Math.round(maxBeat / 4)), source:'midi' };
+}
+
+/* ---------- 配和弦 ---------- */
+function chordCandidates(fifths, minor){
+  const root = keyRootPc(fifths, minor);
+  const scale = scalePcs(fifths, minor);
+  const list = [];
+  const degName = i => pcName((root + (minor ? MINOR_STEPS : MAJOR_STEPS)[i]) % 12);
+  for (let i = 0; i < 7; i++){
+    const base = scale[i];
+    const third = scale[(i+2)%7], fifth = scale[(i+4)%7];
+    const tri = [base, third, fifth];
+    let quality = 'maj';
+    const iv = (third - base + 12) % 12, vv = (fifth - base + 12) % 12;
+    if (iv === 3 && vv === 7) quality = 'min';
+    if (iv === 3 && vv === 6) quality = 'dim';
+    if (iv === 4 && vv === 8) quality = 'aug';
+    list.push({ root: base, pcs: tri, symbol: degName(i) + (quality === 'maj' ? '' : quality === 'min' ? 'm' : quality), quality, weight: 1.0 });
+  }
+  // 属七 / 二级七 加分候选
+  const vRoot = scale[4];
+  list.push({ root: vRoot, pcs: [vRoot, (vRoot+4)%12, (vRoot+7)%12, (vRoot+10)%12],
+              symbol: pcName(vRoot) + '7', quality: '7', weight: 1.05 });
+  const iiRoot = scale[1];
+  list.push({ root: iiRoot, pcs: [iiRoot, (iiRoot+3)%12, (iiRoot+7)%12, (iiRoot+10)%12],
+              symbol: pcName(iiRoot) + '7', quality: 'm7', weight: 1.02 });
+  return list;
+}
+
+function assignChords(score){
+  const cands = chordCandidates(score.fifths || 0, !!score.minor);
+  const beatsPerBar = (score.meter[0] * 4) / score.meter[1];
+  const bars = Math.max(1, score.bars || 1);
+  const out = [];
+  for (let b = 0; b < bars; b++){
+    const from = b * beatsPerBar, to = from + beatsPerBar;
+    const inBar = score.notes.filter(n => n.beat >= from - 0.01 && n.beat < to - 0.01);
+    let bestC = cands[0], bestScore = -1e9;
+    for (const c of cands){
+      let s = 0;
+      for (const n of inBar){
+        const pc = pcOf(n.midi);
+        if (c.pcs.includes(pc)) s += n.dur * (pc === c.root ? 1.35 : 0.9);
+        else s -= n.dur * 0.55;
+      }
+      // 低音偏好：小节第一个音是根音更好
+      const first = inBar[0];
+      if (first && pcOf(first.midi) === c.root) s += 0.8;
+      // 功能倾向：主/属/下属优先，避免连续同一和弦
+      s += c.weight * 0.35;
+      if (out.length && out[out.length-1].symbol === c.symbol) s -= 0.55;
+      if (s > bestScore){ bestScore = s; bestC = c; }
+    }
+    out.push({ symbol: bestC.symbol, root: bestC.root, pcs: bestC.pcs.slice(), quality: bestC.quality, bar: b, from, to });
+  }
+  return out;
+}
+
+/* ---------- 伴奏编排 ---------- */
+function buildSong(score, chords, opts){
+  opts = opts || {};
+  const texture = opts.texture || 'broken';
+  const wantParts = new Set((opts.parts || 'melody,piano,bass,drums').split(','));
+  const beatsPerBar = (score.meter[0] * 4) / score.meter[1];
+  const secPerBeat = 60 / Math.max(30, score.tempo || 96);
+  const ev = [];
+  const push = (beat, dur, midi, vel, type) => ev.push({ t: beat * secPerBeat, dur: Math.max(0.05, dur * secPerBeat), midi, vel, type });
+
+  if (wantParts.has('melody')){
+    for (const n of score.notes) push(n.beat, n.dur, n.midi, 0.85, 'mel');
+  }
+
+  chords.forEach((c, barIdx) => {
+    const from = c.from, to = c.to;
+    const rootPc = c.root;
+    const tri = c.pcs;
+    // 把三音排到 60~71 之间
+    const close = tri.map(pc => { let m = 60 + pc; while (m < 60) m += 12; while (m > 71) m -= 12; return m; }).sort((a,b)=>a-b);
+
+    if (wantParts.has('piano')){
+      if (texture === 'block'){
+        for (let b = from; b < to; b += 2) for (const m of close) push(b, Math.min(1.9, to - b), m, 0.52, 'pno');
+      } else if (texture === 'half'){
+        for (const m of close) push(from, Math.min(1.9, to - from), m, 0.5, 'pno');
+        for (let b = from + 1; b < to; b += 1) for (const m of close) push(b, 0.7, m, 0.42, 'pno');
+      } else if (texture === 'broken'){
+        const pattern = [0,1,2,1];
+        let i = 0;
+        for (let b = from; b < to; b += 0.5){
+          const m = close[pattern[i % pattern.length]] + (i % 8 >= 4 ? 12 : 0);
+          push(b, 0.45, m, 0.44, 'pno'); i++;
+        }
+      } else if (texture === 'flowing'){
+        let i = 0;
+        for (let b = from; b < to; b += 0.25){
+          const m = close[i % 3] + (Math.floor(i / 3) % 2 ? 12 : 0);
+          push(b, 0.24, m, 0.32, 'pno'); i++;
+        }
+      } else { // guofeng
+        push(from, Math.min(3.6, to - from), close[0], 0.45, 'pno');
+        push(from + 0.02, Math.min(3.4, to - from), close[2] + 12, 0.28, 'pno');
+        if (to - from > 2) push(from + 2, 1.6, close[1], 0.3, 'pno');
+      }
+    }
+
+    if (wantParts.has('bass')){
+      const bass = 36 + rootPc;           // C2 附近
+      push(from, Math.min(1.8, to - from), bass, 0.62, 'bas');
+      if (to - from > 2) push(from + 2, Math.min(1.8, to - from - 2), bass + 7, 0.5, 'bas');
+    }
+
+    if (wantParts.has('drums')){
+      const beats = Math.round(to - from);
+      for (let i = 0; i < beats; i++){
+        const b = from + i;
+        if (i % 4 === 0 || i % 4 === 2) push(b, 0.2, 36, 0.7, 'drum');      // 底鼓
+        if (i % 4 === 1 || i % 4 === 3) push(b, 0.2, 38, 0.5, 'drum');      // 军鼓
+        push(b, 0.1, 42, 0.22, 'drum');                                     // 踩镲
+        push(b + 0.5, 0.1, 42, 0.16, 'drum');
+      }
+    }
+  });
+
+  ev.sort((a,b) => a.t - b.t);
+  const duration = ev.reduce((m,e) => Math.max(m, e.t + e.dur), 0) + 0.6;
+  return { events: ev, duration, secPerBeat, tempo: score.tempo };
+}
+
+/* ---------- MIDI 导出 ---------- */
+function writeMidi(song, meta){
+  const TPQ = 480;
+  const secPerQuarter = 60 / (song.tempo || 96);
+  const toTick = sec => Math.max(0, Math.round(sec / secPerQuarter * TPQ));
+  const vlq = n => { const bytes = [n & 0x7f]; n >>= 7; while (n > 0){ bytes.unshift((n & 0x7f) | 0x80); n >>= 7; } return bytes; };
+
+  // 轨道 1：速度
+  const tempoUs = Math.round(60000000 / (song.tempo || 96));
+  const trk1 = [...vlq(0), 0xff, 0x51, 0x03, (tempoUs>>16)&0xff, (tempoUs>>8)&0xff, tempoUs&0xff,
+                ...vlq(0), 0xff, 0x2f, 0x00];
+
+  // 轨道 2：音符
+  const chOf = { mel:0, pno:1, bas:2, drum:9 };
+  const evs = [];
+  for (const e of song.events){
+    const ch = chOf[e.type] ?? 0;
+    const vel = Math.max(1, Math.min(127, Math.round((e.vel || 0.6) * 127)));
+    const key = Math.max(0, Math.min(127, e.midi));
+    evs.push({ tick: toTick(e.t), order: 0, bytes:[0x90|ch, key, vel] });
+    evs.push({ tick: toTick(e.t + e.dur), order: 1, bytes:[0x80|ch, key, 0x40] });
+  }
+  evs.sort((a,b) => a.tick - b.tick || a.order - b.order);
+  const trk2 = [];
+  let last = 0;
+  for (const e of evs){ trk2.push(...vlq(e.tick - last), ...e.bytes); last = e.tick; }
+  trk2.push(...vlq(0), 0xff, 0x2f, 0x00);
+
+  const chunk = (id, data) => {
+    const len = data.length;
+    return [id.charCodeAt(0),id.charCodeAt(1),id.charCodeAt(2),id.charCodeAt(3),
+            (len>>>24)&0xff,(len>>>16)&0xff,(len>>>8)&0xff,len&0xff, ...data];
+  };
+  const head = chunk('MThd', [0,1, 0,2, (TPQ>>8)&0xff, TPQ&0xff]);
+  return new Uint8Array([...head, ...chunk('MTrk', trk1), ...chunk('MTrk', trk2)]);
+}
+
+/* ---------- WAV 编码 ---------- */
+function encodeWav(channels, sampleRate){
+  const n = channels[0].length, ch = channels.length;
+  const data = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const w = (o, s) => { for (let i=0;i<s.length;i++) data.setUint8(o+i, s.charCodeAt(i)); };
+  w(0,'RIFF'); data.setUint32(4, 36 + n*ch*2, true); w(8,'WAVE');
+  w(12,'fmt '); data.setUint32(16,16,true); data.setUint16(20,1,true); data.setUint16(22,ch,true);
+  data.setUint32(24,sampleRate,true); data.setUint32(28,sampleRate*ch*2,true);
+  data.setUint16(32,ch*2,true); data.setUint16(34,16,true);
+  w(36,'data'); data.setUint32(40, n*ch*2, true);
+  let off = 44;
+  for (let i=0;i<n;i++) for (let c=0;c<ch;c++){
+    let v = Math.max(-1, Math.min(1, channels[c][i]));
+    data.setInt16(off, v < 0 ? v * 0x8000 : v * 0x7fff, true); off += 2;
+  }
+  return new Uint8Array(data.buffer);
+}
+
+/*__CORE_END__*/
+
+/* ===================== 界面与音频 ===================== */
+const $ = s => document.querySelector(s);
+let loaded = null;      // {score, chords, song, name}
+let audioCtx = null, playing = null;
+
+const drop = $('#drop'), fileInput = $('#file');
+drop.addEventListener('click', () => fileInput.click());
+['dragenter','dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('hover'); }));
+['dragleave','drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('hover'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', () => fileInput.files[0] && readFile(fileInput.files[0]));
+
+function setMsg(text, type){
+  const el = $('#msg'); el.textContent = text;
+  el.className = 'msg' + (type ? ' ' + type : '');
+}
+function showProgress(on){ $('#prog').hidden = !on; if (!on) $('#prog').value = 0; }
+
+async function readFile(f){
+  showProgress(true);
+  $('#prog').value = 10;
+  setMsg('读取 ' + f.name + ' …');
+  try{
+    const ext = f.name.toLowerCase().split('.').pop();
+    let score;
+    if (ext === 'musicxml' || ext === 'xml'){
+      score = parseMusicXMLText(await f.text());
+    } else if (ext === 'mxl'){
+      const xml = await unzipMxl(await f.arrayBuffer());
+      score = parseMusicXMLText(xml);
+    } else if (ext === 'mid' || ext === 'midi'){
+      score = parseMidiBuffer(await f.arrayBuffer());
+    } else if (ext === 'txt'){
+      score = parseJianpuText(await f.text());
+    } else {
+      throw new Error('不支持的文件类型：.' + ext);
+    }
+    if (!score.notes.filter(n => n.midi != null).length) throw new Error('没有解析出音符');
+    score.name = f.name;
+    $('#prog').value = 60;
+    loaded = { score, name: f.name, chords: [], song: null };
+    setMsg(`已读取：${score.title || f.name} ｜ ${score.bars} 小节 ｜ ${score.notes.filter(n=>n.midi!=null).length} 个音符 ｜ ♩=${score.tempo}`, 'ok');
+    $('#go').disabled = false;
+    $('#play').disabled = true; $('#wav').disabled = true; $('#midi').disabled = true;
+    $('#result').hidden = true;
+  } catch (err){
+    setMsg('读取失败：' + err.message, 'err');
+    $('#go').disabled = true;
+  } finally {
+    showProgress(false);
+  }
+}
+
+async function unzipMxl(buf){
+  // MXL 是 zip：解析中央目录，取出第一个 .xml（优先 META-INF/container.xml 指向的根文件）
+  const u8 = new Uint8Array(buf);
+  const dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= 0 && i > u8.length - 65558; i--){
+    if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('不是有效的 .mxl（找不到 zip 结尾）');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const files = [];
+  for (let i = 0; i < count; i++){
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true);
+    const csize = dv.getUint32(p + 20, true);
+    const nameLen = dv.getUint16(p + 28, true);
+    const extraLen = dv.getUint16(p + 30, true);
+    const cmtLen = dv.getUint16(p + 32, true);
+    const localOff = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.slice(p + 46, p + 46 + nameLen));
+    files.push({ name, method, csize, localOff });
+    p += 46 + nameLen + extraLen + cmtLen;
+  }
+  const xmlFiles = files.filter(f => f.name.toLowerCase().endsWith('.xml'));
+  if (!xmlFiles.length) throw new Error('.mxl 里没有 xml');
+  let target = xmlFiles.find(f => f.name.includes('META-INF')) || xmlFiles.find(f => !f.name.includes('META-INF')) || xmlFiles[0];
+  const readOne = async f => {
+    const lo = f.localOff;
+    const nameLen = dv.getUint16(lo + 26, true);
+    const extraLen = dv.getUint16(lo + 28, true);
+    const start = lo + 30 + nameLen + extraLen;
+    const raw = u8.slice(start, start + f.csize);
+    if (f.method === 0) return new TextDecoder().decode(raw);
+    if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持 DecompressionStream，请改传 .musicxml');
+    const ds = new DecompressionStream('deflate-raw');
+    const txt = await new Response(new Blob([raw]).stream().pipeThrough(ds)).text();
+    return txt;
+  };
+  const containerXml = await readOne(xmlFiles.find(f => f.name.includes('container.xml')) || xmlFiles[0]);
+  const m = /full-path="([^"]+)"/.exec(containerXml || '');
+  if (m){ const root = files.find(f => f.name === m[1]); if (root) return await readOne(root); }
+  return await readOne(target);
+}
+
+$('#go').addEventListener('click', () => {
+  if (!loaded) return;
+  try{
+    const chords = assignChords(loaded.score);
+    const tempoSel = parseInt($('#tempo').value, 10);
+    const score = Object.assign({}, loaded.score);
+    if (tempoSel > 0) score.tempo = tempoSel;
+    const song = buildSong(score, chords, { texture: $('#texture').value, parts: $('#parts').value });
+    loaded = { ...loaded, score, chords, song };
+    $('#stats').innerHTML = [
+      `小节 <b>${score.bars}</b>`,
+      `音符 <b>${score.notes.filter(n=>n.midi!=null).length}</b>`,
+      `调性 <b>${pcName(keyRootPc(score.fifths||0, score.minor))}${score.minor?' 小调':' 大调'}</b>`,
+      `速度 <b>♩=${score.tempo}</b>`,
+      `时长 <b>${song.duration.toFixed(1)}s</b>`,
+      `和弦 <b>${chords.map(c=>c.symbol).join(' ')}</b>`
+    ].join('');
+    $('#result').hidden = false;
+    drawScore(score, chords);
+    $('#play').disabled = false; $('#wav').disabled = false; $('#midi').disabled = false;
+    setMsg('伴奏已生成，可直接播放或导出。', 'ok');
+  } catch (err){
+    setMsg('生成失败：' + err.message, 'err');
+  }
+});
+
+/* ---------- 合成 ---------- */
+function scheduleNotes(ctx, song, startAt){
+  const master = ctx.createGain();
+  master.gain.value = 0.62;
+
+  // 只走一条输出链：master → 限幅器 → 扬声器（两条并联会叠加增益导致削波）
+  const comp = ctx.createDynamicsCompressor ? ctx.createDynamicsCompressor() : null;
+  if (comp){
+    comp.threshold.value = -12; comp.knee.value = 12; comp.ratio.value = 4;
+    comp.attack.value = 0.004; comp.release.value = 0.18;
+    master.connect(comp); comp.connect(ctx.destination);
+  } else {
+    master.connect(ctx.destination);
+  }
+
+  const noiseBuf = (() => {
+    const len = Math.floor(ctx.sampleRate * 0.4);
+    const b = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1 - i/len);
+    return b;
+  })();
+
+  for (const e of song.events){
+    const t0 = startAt + e.t;
+    if (e.type === 'drum'){
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+      const g = ctx.createGain();
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass';
+      if (e.midi <= 36){ f.frequency.value = 90; g.gain.setValueAtTime(0.9, t0); }
+      else if (e.midi === 38){ f.frequency.value = 1800; g.gain.setValueAtTime(0.45, t0); }
+      else { f.frequency.value = 7000; g.gain.setValueAtTime(0.18, t0); }
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + Math.max(0.08, e.dur));
+      src.connect(f); f.connect(g); g.connect(master);
+      src.start(t0); src.stop(t0 + Math.max(0.1, e.dur) + 0.05);
+      continue;
+    }
+    const freq = midiToFreq(e.midi);
+    const g = ctx.createGain();
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, freq * 6);
+    const isBass = e.type === 'bas';
+    const harm = isBass ? [1, 0.35, 0.12] : [1, 0.52, 0.3, 0.14, 0.07];
+    const peak = (e.vel || 0.6) * (isBass ? 0.5 : 0.22);
+    const attack = isBass ? 0.012 : 0.006;
+    const rel = isBass ? 0.12 : 0.09;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(peak * 0.45, t0 + Math.min(e.dur * 0.6, 0.35));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + e.dur + rel);
+    for (let i = 0; i < harm.length; i++){
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = freq * (i + 1);
+      const og = ctx.createGain(); og.gain.value = harm[i];
+      o.connect(og); og.connect(lp);
+      o.start(t0); o.stop(t0 + e.dur + rel + 0.1);
+    }
+    lp.connect(g); g.connect(master);
+  }
+  return master;
+}
+
+function playSong(){
+  if (!loaded || !loaded.song) return;
+  if (playing){ stopSong(); return; }
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const start = audioCtx.currentTime + 0.12;
+  scheduleNotes(audioCtx, loaded.song, start);
+  playing = { start, ctx: audioCtx };
+  $('#play').textContent = '⏸ 停止';
+  const total = loaded.song.duration;
+  const tick = () => {
+    if (!playing) return;
+    const el = audioCtx.currentTime - playing.start;
+    if (el >= total){ stopSong(); return; }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function stopSong(){
+  if (playing && playing.ctx){ playing.ctx.close().catch(()=>{}); audioCtx = null; }
+  playing = null;
+  $('#play').textContent = '▶ 播放';
+}
+$('#play').addEventListener('click', playSong);
+
+/* ---------- 导出 WAV ---------- */
+$('#wav').addEventListener('click', async () => {
+  if (!loaded || !loaded.song) return;
+  const btn = $('#wav'); btn.disabled = true; setMsg('正在离线渲染 WAV …');
+  try{
+    const sr = 44100;
+    const len = Math.ceil((loaded.song.duration + 0.5) * sr);
+    const off = new OfflineAudioContext(2, len, sr);
+    scheduleNotes(off, loaded.song, 0);
+    const buf = await off.startRendering();
+    const l = buf.getChannelData(0), r = buf.getChannelData(1);
+    const wav = encodeWav([l, r], sr);
+    download(new Blob([wav], {type:'audio/wav'}), (loaded.score.title || '伴奏') + '.wav');
+    setMsg('WAV 已导出（.wav 可用任意播放器打开；如需 MP3 可用格式转换工具转一次）。', 'ok');
+  } catch (err){
+    setMsg('WAV 导出失败：' + err.message + '（请用 Chrome/Edge 打开）', 'err');
+  } finally { btn.disabled = false; }
+});
+
+$('#midi').addEventListener('click', () => {
+  if (!loaded || !loaded.song) return;
+  const midi = writeMidi(loaded.song, {});
+  download(new Blob([midi], {type:'audio/midi'}), (loaded.score.title || '伴奏') + '.mid');
+  setMsg('MIDI 已导出，可导入 MuseScore / Cubase 再换音色。', 'ok');
+});
+
+function download(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+/* ---------- Canvas 谱面 ---------- */
+function drawScore(score, chords){
+  const cv = $('#score');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = 1600, H = 900;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#111';
+
+  const beatsPerBar = (score.meter[0] * 4) / score.meter[1];
+  const barsPerLine = 4;
+  const lines = Math.ceil(score.bars / barsPerLine);
+  const lineH = Math.min(180, (H - 70) / Math.max(1, lines));
+  const staffGap = 9;
+
+  g.font = '600 26px "Segoe UI","Microsoft YaHei",sans-serif';
+  g.textAlign = 'center';
+  g.fillText(score.title || '未命名乐谱', W / 2, 46);
+  g.textAlign = 'left';
+
+  const notes = score.notes.filter(n => n.midi != null);
+  const minMidi = Math.min(...notes.map(n => n.midi));
+  const maxMidi = Math.max(...notes.map(n => n.midi));
+
+  for (let li = 0; li < lines; li++){
+    const top = 90 + li * lineH;
+    const left = 90, right = W - 60;
+    const barW = (right - left) / barsPerLine;
+
+    // 五线
+    g.strokeStyle = '#222'; g.lineWidth = 1;
+    for (let s = 0; s < 5; s++){
+      g.beginPath(); g.moveTo(left, top + s * staffGap); g.lineTo(right, top + s * staffGap); g.stroke();
+    }
+    // 谱号（用内置音乐符号，缺失时退回 G 形近似）
+    g.font = '46px "Segoe UI Symbol","Bravura",serif';
+    g.fillText('\u{1D11E}', left - 46, top + staffGap * 3.6);
+
+    // 调号（升号）
+    g.font = '22px serif';
+    if (score.fifths > 0){
+      const sharpsPos = [0,1,2,0,1,2,0];
+      for (let i = 0; i < Math.min(7, score.fifths); i++){
+        g.fillText('\u266F', left - 10 + i * 9, top + sharpsPos[i] * staffGap + 6);
+      }
+    } else if (score.fifths < 0){
+      for (let i = 0; i < Math.min(7, -score.fifths); i++){
+        g.fillText('\u266D', left - 10 + i * 9, top + (i % 3) * staffGap + 6);
+      }
+    }
+    // 拍号
+    g.font = '600 26px "Segoe UI Symbol",serif';
+    g.fillText(String(score.meter[0]), left + 26, top + staffGap * 1.8);
+    g.fillText(String(score.meter[1]), left + 26, top + staffGap * 3.6);
+
+    for (let bi = 0; bi < barsPerLine; bi++){
+      const barIdx = li * barsPerLine + bi;
+      if (barIdx >= score.bars) break;
+      const bx = left + bi * barW;
+      const c = chords[barIdx];
+      if (c){
+        g.font = '600 17px "Segoe UI","Microsoft YaHei",sans-serif';
+        g.fillStyle = '#b45309';
+        g.fillText(c.symbol, bx + 6, top - 12);
+        g.fillStyle = '#111';
+      }
+      // 小节线
+      g.strokeStyle = '#333';
+      g.beginPath(); g.moveTo(bx, top); g.lineTo(bx, top + staffGap * 4); g.stroke();
+
+      const inBar = notes.filter(n => n.beat >= barIdx * beatsPerBar - 0.01 && n.beat < (barIdx + 1) * beatsPerBar - 0.01);
+      for (const n of inBar){
+        const pos = (n.beat - barIdx * beatsPerBar) / beatsPerBar;
+        const x = bx + 22 + pos * (barW - 30);
+        // 音高映射：以 E4(64) 为最下一线
+        const step = (n.midi - 64) / 2;
+        let y = top + staffGap * 4 - step * staffGap;
+        if (y < top - 40) y = top - 40;
+        if (y > top + staffGap * 4 + 40) y = top + staffGap * 4 + 40;
+        g.beginPath(); g.ellipse(x, y, 6.2, 4.6, -0.32, 0, Math.PI * 2);
+        g.fillStyle = '#111'; g.fill();
+        if (n.dur >= 2){ g.beginPath(); g.ellipse(x, y, 7.4, 5.4, -0.32, 0, Math.PI*2); g.strokeStyle='#111'; g.stroke(); }
+        const up = y > top + staffGap * 2;
+        g.beginPath(); g.lineWidth = 1.6;
+        g.moveTo(x + (up ? 6 : -6), y);
+        g.lineTo(x + (up ? 6 : -6), y + (up ? -30 : 30));
+        g.stroke();
+      }
+    }
+    // 行末小节线
+    g.strokeStyle = '#333'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(right, top); g.lineTo(right, top + staffGap * 4); g.stroke();
+  }
+
+  g.font = '600 16px "Segoe UI","Microsoft YaHei",sans-serif';
+  g.fillStyle = '#666';
+  g.fillText(`♩=${score.tempo}　${score.bars} 小节　和弦 ${chords.map(c=>c.symbol).join(' ')}`, 90, H - 26);
+}
+</script>
+</body>
+</html>
