@@ -1,0 +1,8 @@
+{
+  // 纯静态站点：只托管静态资产，不需要 Worker 脚本入口
+  "name": "kouzi-accompaniment",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./"
+  }
+}
